@@ -35,6 +35,11 @@ import {
   AlertCircle,
   Phone,
   Edit3,
+  Settings,
+  Moon,
+  Sun,
+  Bell,
+  Leaf,
 } from 'lucide-react';
 
 // ==========================================
@@ -241,13 +246,41 @@ function StoreProvider({ children }) {
     }
   });
 
-  // Daily Macro Targets (Persisted in localStorage)
   const [macroGoals, setMacroGoals] = useState(() => {
     try {
       const saved = localStorage.getItem('profuel_macro_goals');
       return saved ? JSON.parse(saved) : { protein: 150, calories: 2000 };
     } catch {
       return { protein: 150, calories: 2000 };
+    }
+  });
+
+  const [darkMode, setDarkMode] = useState(() => {
+    try {
+      return localStorage.getItem('profuel_dark_mode') === 'true';
+    } catch {
+      return false;
+    }
+  });
+
+  const [appSettings, setAppSettings] = useState(() => {
+    try {
+      const saved = localStorage.getItem('profuel_app_settings');
+      return saved
+        ? JSON.parse(saved)
+        : {
+            defaultFulfillment: 'Local Delivery',
+            includeCutlery: false,
+            orderAlerts: true,
+            macroReminders: true,
+          };
+    } catch {
+      return {
+        defaultFulfillment: 'Local Delivery',
+        includeCutlery: false,
+        orderAlerts: true,
+        macroReminders: true,
+      };
     }
   });
 
@@ -292,10 +325,18 @@ function StoreProvider({ children }) {
     }
   }, [user]);
 
-  // Persist Macro Goals
+  // Persist Macro Goals, Dark Mode & App Settings
   useEffect(() => {
     localStorage.setItem('profuel_macro_goals', JSON.stringify(macroGoals));
   }, [macroGoals]);
+
+  useEffect(() => {
+    localStorage.setItem('profuel_dark_mode', String(darkMode));
+  }, [darkMode]);
+
+  useEffect(() => {
+    localStorage.setItem('profuel_app_settings', JSON.stringify(appSettings));
+  }, [appSettings]);
 
   // Cart Actions
   const addToCart = (meal) => {
@@ -324,7 +365,6 @@ function StoreProvider({ children }) {
     setCart((prev) => prev.filter((item) => item.id !== id));
   };
 
-  // Reorder all items from a past order
   const reorderItems = (orderItems) => {
     setCart((prev) => {
       let updated = [...prev];
@@ -344,14 +384,14 @@ function StoreProvider({ children }) {
     setIsCartOpen(true);
   };
 
-  // Advance order status: Preparing -> Out for Delivery -> Delivered
   const advanceOrderStatus = (orderId) => {
     const flow = ['Preparing', 'Out for Delivery', 'Delivered'];
     setOrders((prev) =>
       prev.map((order) => {
         if (order.id !== orderId) return order;
         const idx = flow.indexOf(order.status);
-        const nextStatus = idx >= 0 && idx < flow.length - 1 ? flow[idx + 1] : 'Delivered';
+        const nextStatus =
+          idx >= 0 && idx < flow.length - 1 ? flow[idx + 1] : 'Delivered';
         return { ...order, status: nextStatus };
       })
     );
@@ -377,8 +417,12 @@ function StoreProvider({ children }) {
         minute: '2-digit',
       }),
       fulfillmentType,
-      deliveryAddress: fulfillmentType === 'Local Delivery' ? deliveryAddress : 'Main Store Counter',
+      deliveryAddress:
+        fulfillmentType === 'Local Delivery'
+          ? deliveryAddress
+          : 'Main Store Counter',
       contactPhone,
+      includeCutlery: appSettings.includeCutlery,
       promoCode,
       discountAmount,
       subtotal,
@@ -419,6 +463,10 @@ function StoreProvider({ children }) {
         user,
         macroGoals,
         setMacroGoals,
+        darkMode,
+        setDarkMode,
+        appSettings,
+        setAppSettings,
         isCartOpen,
         setIsCartOpen,
         selectedModalMeal,
@@ -474,16 +522,11 @@ function Header() {
             Menu
           </Link>
           <Link to="/about" className={isActive('/about')}>
-            Nutrition & Kitchen
+            About & Kitchen
           </Link>
           <Link to="/orders" className={isActive('/orders')}>
-            My Orders
+            Order History
           </Link>
-          {user && (
-            <Link to="/profile" className={isActive('/profile')}>
-              Delivery Profile
-            </Link>
-          )}
         </nav>
 
         {/* Right Actions */}
@@ -493,17 +536,28 @@ function Header() {
               <Link
                 to="/profile"
                 className="flex items-center gap-1.5 hover:text-emerald-600 transition"
-                title="Edit Delivery Profile"
+                title="Edit Delivery Address & Profile"
               >
                 <User className="w-3.5 h-3.5 text-emerald-600" />
                 <span className="hidden sm:inline max-w-[110px] truncate">
                   {user.name}
                 </span>
               </Link>
+              <Link
+                to="/settings"
+                title="Settings"
+                className={`ml-1 transition ${
+                  location.pathname === '/settings'
+                    ? 'text-emerald-600'
+                    : 'text-slate-400 hover:text-slate-800'
+                }`}
+              >
+                <Settings className="w-3.5 h-3.5" />
+              </Link>
               <button
                 onClick={logout}
                 title="Sign Out"
-                className="ml-1 text-slate-400 hover:text-rose-600 transition cursor-pointer"
+                className="ml-0.5 text-slate-400 hover:text-rose-600 transition cursor-pointer"
               >
                 <LogOut className="w-3.5 h-3.5" />
               </button>
@@ -539,16 +593,11 @@ function Header() {
           Menu
         </Link>
         <Link to="/about" className={isActive('/about')}>
-          Nutrition
+          About & Kitchen
         </Link>
         <Link to="/orders" className={isActive('/orders')}>
-          My Orders
+          Order History
         </Link>
-        {user && (
-          <Link to="/profile" className={isActive('/profile')}>
-            Profile
-          </Link>
-        )}
       </div>
     </header>
   );
@@ -657,13 +706,11 @@ function MealDetailModal() {
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-      {/* Backdrop */}
       <div
         onClick={() => setSelectedModalMeal(null)}
         className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs"
       />
 
-      {/* Modal Box */}
       <div className="relative z-10 bg-white w-full max-w-2xl rounded-3xl border border-slate-200 shadow-2xl overflow-hidden max-h-[90vh] flex flex-col">
         <button
           onClick={() => setSelectedModalMeal(null)}
@@ -703,7 +750,6 @@ function MealDetailModal() {
               </p>
             </div>
 
-            {/* 4-Macro Breakdown */}
             <div className="grid grid-cols-4 gap-2.5">
               <div className="bg-emerald-50 border border-emerald-200 p-3 rounded-2xl text-center">
                 <p className="text-lg font-extrabold text-emerald-800">
@@ -735,7 +781,6 @@ function MealDetailModal() {
               </div>
             </div>
 
-            {/* Ingredients & Allergens */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200">
                 <h4 className="text-xs font-extrabold uppercase tracking-wider text-slate-700 mb-2">
@@ -778,7 +823,6 @@ function MealDetailModal() {
           </div>
         </div>
 
-        {/* Footer CTA */}
         <div className="p-4 sm:px-6 bg-slate-50 border-t border-slate-200 flex items-center justify-between">
           <div>
             <p className="text-xs text-slate-500">Price per meal</p>
@@ -821,13 +865,16 @@ function CartDrawer() {
     cartProtein,
     cartCalories,
     macroGoals,
+    appSettings,
     user,
     updateUserProfile,
     placeOrder,
   } = useStore();
   const navigate = useNavigate();
 
-  const [fulfillment, setFulfillment] = useState('Local Delivery');
+  const [fulfillment, setFulfillment] = useState(
+    appSettings.defaultFulfillment || 'Local Delivery'
+  );
   const [deliveryAddress, setDeliveryAddress] = useState('');
   const [contactPhone, setContactPhone] = useState('');
   const [addressError, setAddressError] = useState('');
@@ -837,7 +884,10 @@ function CartDrawer() {
   const [appliedPromo, setAppliedPromo] = useState(null);
   const [promoFeedback, setPromoFeedback] = useState({ type: '', text: '' });
 
-  // Sync saved address when user logs in or opens cart
+  useEffect(() => {
+    setFulfillment(appSettings.defaultFulfillment || 'Local Delivery');
+  }, [appSettings.defaultFulfillment]);
+
   useEffect(() => {
     if (user) {
       setDeliveryAddress(user.address || '');
@@ -847,7 +897,6 @@ function CartDrawer() {
 
   if (!isCartOpen) return null;
 
-  // Macro Target Percentages
   const proteinPct = Math.min(
     100,
     Math.round((cartProtein / (macroGoals.protein || 150)) * 100)
@@ -857,7 +906,6 @@ function CartDrawer() {
     Math.round((cartCalories / (macroGoals.calories || 2000)) * 100)
   );
 
-  // Promo Discount Calculation
   const handleApplyPromo = () => {
     const code = promoInput.trim().toUpperCase();
     if (!code) {
@@ -906,7 +954,6 @@ function CartDrawer() {
     }
     setAddressError('');
 
-    // Save address to user profile for future orders
     if (fulfillment === 'Local Delivery') {
       updateUserProfile({
         address: deliveryAddress.trim(),
@@ -933,13 +980,11 @@ function CartDrawer() {
 
   return (
     <div className="fixed inset-0 z-50 flex justify-end">
-      {/* Backdrop */}
       <div
         onClick={() => setIsCartOpen(false)}
         className="fixed inset-0 bg-slate-900/50 backdrop-blur-xs"
       />
 
-      {/* Drawer Panel */}
       <div className="relative z-10 w-full max-w-md bg-white h-full shadow-2xl flex flex-col">
         <div className="p-4 sm:p-5 border-b border-slate-200 flex items-center justify-between">
           <div className="flex items-center gap-2">
@@ -1054,7 +1099,6 @@ function CartDrawer() {
         {/* Checkout Footer */}
         {cart.length > 0 && (
           <div className="p-4 sm:p-5 border-t border-slate-200 bg-slate-50 space-y-3.5 max-h-[55vh] overflow-y-auto">
-            {/* Fulfillment Toggle */}
             <div className="grid grid-cols-2 gap-2">
               {['Local Delivery', 'Store Pickup'].map((option) => (
                 <button
@@ -1075,7 +1119,6 @@ function CartDrawer() {
               ))}
             </div>
 
-            {/* Delivery Address Box when Local Delivery is selected */}
             {fulfillment === 'Local Delivery' && (
               <div className="bg-white p-3 rounded-xl border border-slate-200 space-y-2">
                 <label className="flex items-center gap-1.5 text-xs font-bold text-slate-700">
@@ -1177,7 +1220,7 @@ function CartDrawer() {
 // 4. ROUTED PAGES
 // ==========================================
 function MenuPage() {
-  const { meals, isLoading, macroGoals, setMacroGoals } = useStore();
+  const { meals, isLoading } = useStore();
   const [selectedCategory, setSelectedCategory] = useState('All');
   const [searchQuery, setSearchQuery] = useState('');
 
@@ -1203,7 +1246,7 @@ function MenuPage() {
   return (
     <div className="max-w-6xl mx-auto px-4 sm:px-6 py-8">
       {/* Hero Section */}
-      <div className="bg-slate-900 rounded-3xl p-6 sm:p-10 text-white mb-6 flex flex-col md:flex-row items-center justify-between gap-6">
+      <div className="bg-slate-900 rounded-3xl p-6 sm:p-10 text-white mb-8 flex flex-col md:flex-row items-center justify-between gap-6">
         <div className="max-w-xl">
           <span className="inline-block bg-emerald-500/20 text-emerald-300 text-xs font-bold px-3 py-1 rounded-full mb-3">
             Macro-Balanced Daily Meal Prep
@@ -1223,83 +1266,6 @@ function MenuPage() {
           <div className="bg-slate-800/90 border border-slate-700 p-4 rounded-2xl text-center">
             <p className="text-2xl font-extrabold text-emerald-400">100%</p>
             <p className="text-xs text-slate-400 mt-1">Freshly Prepped</p>
-          </div>
-        </div>
-      </div>
-
-      {/* Daily Macro Target Calculator Bar */}
-      <div className="bg-white rounded-2xl border border-slate-200 p-4 mb-6 flex flex-col lg:flex-row lg:items-center justify-between gap-4 shadow-xs">
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
-            <Target className="w-5 h-5" />
-          </div>
-          <div>
-            <h2 className="text-sm font-extrabold text-slate-900">
-              Daily Macro Target Calculator
-            </h2>
-            <p className="text-xs text-slate-500">
-              Set your daily protein & calorie goals to track live progress in your Meal Bag.
-            </p>
-          </div>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-3">
-          {/* Quick Goal Presets */}
-          <div className="flex items-center gap-1.5">
-            {[
-              { label: 'Cut', protein: 160, calories: 1800 },
-              { label: 'Maintain', protein: 150, calories: 2100 },
-              { label: 'Bulk', protein: 185, calories: 2600 },
-            ].map((preset) => (
-              <button
-                key={preset.label}
-                type="button"
-                onClick={() =>
-                  setMacroGoals({
-                    protein: preset.protein,
-                    calories: preset.calories,
-                  })
-                }
-                className="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-slate-100 hover:bg-emerald-50 hover:text-emerald-700 text-slate-700 transition cursor-pointer"
-              >
-                {preset.label}
-              </button>
-            ))}
-          </div>
-
-          <div className="flex items-center gap-2 text-xs">
-            <label className="font-bold text-slate-700">Protein (g):</label>
-            <input
-              type="number"
-              min="50"
-              max="400"
-              value={macroGoals.protein}
-              onChange={(e) =>
-                setMacroGoals({
-                  ...macroGoals,
-                  protein: Math.max(1, Number(e.target.value)),
-                })
-              }
-              className="w-20 px-2.5 py-1.5 rounded-lg border border-slate-200 font-bold text-slate-900 focus:outline-none focus:border-emerald-500"
-            />
-          </div>
-
-          <div className="flex items-center gap-2 text-xs">
-            <label className="font-bold text-slate-700">Calories:</label>
-            <input
-              type="number"
-              min="1000"
-              max="5000"
-              step="50"
-              value={macroGoals.calories}
-              onChange={(e) =>
-                setMacroGoals({
-                  ...macroGoals,
-                  calories: Math.max(500, Number(e.target.value)),
-                })
-              }
-              className="w-24 px-2.5 py-1.5 rounded-lg border border-slate-200 font-bold text-slate-900 focus:outline-none focus:border-emerald-500"
-            />
           </div>
         </div>
       </div>
@@ -1476,18 +1442,60 @@ function MealDetailPage() {
   );
 }
 
+// About Us + Nutrition & Kitchen Page (/about)
 function AboutPage() {
   return (
     <div className="max-w-4xl mx-auto px-4 sm:px-6 py-10 space-y-8">
-      <div className="bg-white rounded-3xl border border-slate-200 p-6 sm:p-10 shadow-sm">
-        <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900">
-          How ProFuel Prepares Your Meals
+      {/* About Us / Brand Story Card */}
+      <div className="bg-slate-900 text-white rounded-3xl p-6 sm:p-10 shadow-sm">
+        <span className="inline-block bg-emerald-500/20 text-emerald-300 text-xs font-bold px-3 py-1 rounded-full mb-3">
+          About ProFuel
+        </span>
+        <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight">
+          Built to Make High-Protein Eating Effortless.
         </h1>
-        <p className="text-sm text-slate-600 mt-3 leading-relaxed">
-          We partner with certified sports nutritionists and local kitchens to prepare high-protein, macro-counted meals that help you stay consistent with muscle gain, fat loss, or busy workdays.
+        <p className="text-sm text-slate-300 mt-3 leading-relaxed">
+          ProFuel started with a simple goal: take the guesswork, grocery prep, and macro math out of hitting your daily protein targets. Whether you are training for strength, managing weight, or working long shifts, we deliver freshly cooked, portion-weighed meals straight to your door or pickup counter.
         </p>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-5 mt-8">
+        <div className="grid grid-cols-3 gap-3 sm:gap-5 mt-6 pt-6 border-t border-slate-800 text-center">
+          <div>
+            <p className="text-xl sm:text-2xl font-extrabold text-emerald-400">
+              100%
+            </p>
+            <p className="text-[11px] sm:text-xs text-slate-400 mt-1">
+              Cooked Fresh Daily
+            </p>
+          </div>
+          <div>
+            <p className="text-xl sm:text-2xl font-extrabold text-emerald-400">
+              ±1g
+            </p>
+            <p className="text-[11px] sm:text-xs text-slate-400 mt-1">
+              Macro Scale Accuracy
+            </p>
+          </div>
+          <div>
+            <p className="text-xl sm:text-2xl font-extrabold text-emerald-400">
+              0g
+            </p>
+            <p className="text-[11px] sm:text-xs text-slate-400 mt-1">
+              Refined Sugars Added
+            </p>
+          </div>
+        </div>
+      </div>
+
+      {/* Nutrition & Kitchen Standards */}
+      <div className="bg-white rounded-3xl border border-slate-200 p-6 sm:p-10 shadow-sm">
+        <h2 className="text-xl sm:text-2xl font-extrabold text-slate-900">
+          Our Nutrition & Kitchen Standards
+        </h2>
+        <p className="text-sm text-slate-600 mt-2 leading-relaxed">
+          We partner with certified sports nutritionists and local kitchens to prepare macro-counted meals that help you stay consistent every week.
+        </p>
+
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-5 mt-7">
           <div className="p-5 rounded-2xl bg-slate-50 border border-slate-200">
             <Utensils className="w-6 h-6 text-emerald-600 mb-3" />
             <h3 className="font-bold text-slate-900 text-sm">
@@ -1655,6 +1663,415 @@ function ProfilePage() {
   );
 }
 
+// Protected Route (/settings) - Night Mode, Macro Goals, Preferences, Notifications & Password
+function SettingsPage() {
+  const {
+    user,
+    updateUserProfile,
+    darkMode,
+    setDarkMode,
+    macroGoals,
+    setMacroGoals,
+    appSettings,
+    setAppSettings,
+  } = useStore();
+
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmNewPassword, setConfirmNewPassword] = useState('');
+  const [error, setError] = useState('');
+  const [success, setSuccess] = useState('');
+  const [prefsSaved, setPrefsSaved] = useState(false);
+
+  if (!user) {
+    return <Navigate to="/login" replace />;
+  }
+
+  const triggerSavedToast = () => {
+    setPrefsSaved(true);
+    setTimeout(() => setPrefsSaved(false), 2000);
+  };
+
+  const handlePasswordChange = (e) => {
+    e.preventDefault();
+    setError('');
+    setSuccess('');
+
+    if (
+      !currentPassword.trim() ||
+      !newPassword.trim() ||
+      !confirmNewPassword.trim()
+    ) {
+      setError('Please fill in all password fields.');
+      return;
+    }
+
+    if (user.password && currentPassword !== user.password) {
+      setError('Your current password is incorrect.');
+      return;
+    }
+
+    if (newPassword.length < 6) {
+      setError('New password must be at least 6 characters.');
+      return;
+    }
+
+    if (newPassword !== confirmNewPassword) {
+      setError('New password and confirmation do not match.');
+      return;
+    }
+
+    updateUserProfile({ password: newPassword });
+    setCurrentPassword('');
+    setNewPassword('');
+    setConfirmNewPassword('');
+    setSuccess('Password updated successfully!');
+    setTimeout(() => setSuccess(''), 3000);
+  };
+
+  return (
+    <div className="max-w-2xl mx-auto px-4 sm:px-6 py-8 space-y-6">
+      <div className="bg-white rounded-3xl border border-slate-200 p-6 sm:p-8 shadow-sm">
+        <div className="flex items-center justify-between gap-4 pb-5 border-b border-slate-100">
+          <div>
+            <h1 className="text-xl font-extrabold text-slate-900">Settings</h1>
+            <p className="text-xs text-slate-500 mt-1">
+              Customize appearance, daily macro goals, ordering defaults, and password.
+            </p>
+          </div>
+          <Link
+            to="/profile"
+            className="text-xs font-bold bg-slate-100 hover:bg-emerald-50 hover:text-emerald-700 text-slate-700 px-3.5 py-2 rounded-xl transition"
+          >
+            Edit Delivery Address
+          </Link>
+        </div>
+
+        {prefsSaved && (
+          <div className="mt-4 p-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-800 font-bold flex items-center gap-2">
+            <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+            Preferences updated!
+          </div>
+        )}
+
+        {/* 1. Appearance / Night Mode */}
+        <div className="py-5 border-b border-slate-100 flex items-center justify-between gap-4">
+          <div className="flex items-center gap-3">
+            <div className="w-9 h-9 rounded-xl bg-slate-100 text-slate-700 flex items-center justify-center shrink-0">
+              {darkMode ? (
+                <Moon className="w-4 h-4 text-emerald-600" />
+              ) : (
+                <Sun className="w-4 h-4 text-amber-500" />
+              )}
+            </div>
+            <div>
+              <h2 className="text-sm font-extrabold text-slate-900">
+                Night Mode
+              </h2>
+              <p className="text-xs text-slate-500">
+                Switch between light and low-glare dark interface.
+              </p>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setDarkMode(!darkMode)}
+            className={`w-12 h-6 rounded-full p-1 transition cursor-pointer flex items-center shrink-0 ${
+              darkMode ? 'bg-emerald-600 justify-end' : 'bg-slate-300 justify-start'
+            }`}
+          >
+            <span className="w-4 h-4 rounded-full bg-white shadow-xs block" />
+          </button>
+        </div>
+
+        {/* 2. Daily Macro Goals */}
+        <div className="py-5 border-b border-slate-100 space-y-3">
+          <div className="flex items-center justify-between flex-wrap gap-2">
+            <div className="flex items-center gap-2.5">
+              <div className="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
+                <Target className="w-4 h-4" />
+              </div>
+              <div>
+                <h2 className="text-sm font-extrabold text-slate-900">
+                  Daily Macro Goals
+                </h2>
+                <p className="text-xs text-slate-500">
+                  Calculates live protein & calorie progress in your Meal Bag.
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-1.5">
+              {[
+                { label: 'Cut', protein: 160, calories: 1800 },
+                { label: 'Maintain', protein: 150, calories: 2100 },
+                { label: 'Bulk', protein: 185, calories: 2600 },
+              ].map((preset) => (
+                <button
+                  key={preset.label}
+                  type="button"
+                  onClick={() => {
+                    setMacroGoals({
+                      protein: preset.protein,
+                      calories: preset.calories,
+                    });
+                    triggerSavedToast();
+                  }}
+                  className="px-2.5 py-1 rounded-lg text-xs font-bold bg-slate-100 hover:bg-emerald-50 hover:text-emerald-700 text-slate-700 transition cursor-pointer"
+                >
+                  {preset.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-3 pt-1">
+            <div>
+              <label className="block text-xs font-bold text-slate-700 mb-1">
+                Daily Protein Target (g)
+              </label>
+              <input
+                type="number"
+                min="50"
+                max="400"
+                value={macroGoals.protein}
+                onChange={(e) =>
+                  setMacroGoals({
+                    ...macroGoals,
+                    protein: Math.max(1, Number(e.target.value)),
+                  })
+                }
+                className="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm font-bold focus:outline-none focus:border-emerald-500"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-bold text-slate-700 mb-1">
+                Daily Calorie Target (kcal)
+              </label>
+              <input
+                type="number"
+                min="1000"
+                max="5000"
+                step="50"
+                value={macroGoals.calories}
+                onChange={(e) =>
+                  setMacroGoals({
+                    ...macroGoals,
+                    calories: Math.max(500, Number(e.target.value)),
+                  })
+                }
+                className="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm font-bold focus:outline-none focus:border-emerald-500"
+              />
+            </div>
+          </div>
+        </div>
+
+        {/* 3. Ordering & Packaging Preferences */}
+        <div className="py-5 border-b border-slate-100 space-y-4">
+          <div className="flex items-center gap-2.5">
+            <div className="w-9 h-9 rounded-xl bg-slate-100 text-slate-700 flex items-center justify-center shrink-0">
+              <Leaf className="w-4 h-4 text-emerald-600" />
+            </div>
+            <div>
+              <h2 className="text-sm font-extrabold text-slate-900">
+                Ordering & Packaging Preferences
+              </h2>
+              <p className="text-xs text-slate-500">
+                Set your default checkout mode and utensil preference.
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center justify-between gap-4">
+            <span className="text-xs font-bold text-slate-700">
+              Default Order Mode
+            </span>
+            <div className="flex gap-1.5 bg-slate-100 p-1 rounded-xl text-xs font-bold">
+              {['Local Delivery', 'Store Pickup'].map((mode) => (
+                <button
+                  key={mode}
+                  type="button"
+                  onClick={() => {
+                    setAppSettings({ ...appSettings, defaultFulfillment: mode });
+                    triggerSavedToast();
+                  }}
+                  className={`px-3 py-1.5 rounded-lg transition cursor-pointer ${
+                    appSettings.defaultFulfillment === mode
+                      ? 'bg-white text-slate-900 shadow-xs'
+                      : 'text-slate-500 hover:text-slate-800'
+                  }`}
+                >
+                  {mode}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="flex items-center justify-between gap-4">
+            <div>
+              <p className="text-xs font-bold text-slate-700">
+                Include Eco-Friendly Bamboo Cutlery
+              </p>
+              <p className="text-[11px] text-slate-400">
+                Turn off if eating at home or the office to reduce waste.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                setAppSettings({
+                  ...appSettings,
+                  includeCutlery: !appSettings.includeCutlery,
+                });
+                triggerSavedToast();
+              }}
+              className={`w-11 h-6 rounded-full p-1 transition cursor-pointer flex items-center shrink-0 ${
+                appSettings.includeCutlery
+                  ? 'bg-emerald-600 justify-end'
+                  : 'bg-slate-300 justify-start'
+              }`}
+            >
+              <span className="w-4 h-4 rounded-full bg-white shadow-xs block" />
+            </button>
+          </div>
+        </div>
+
+        {/* 4. Notification Alerts */}
+        <div className="py-5 border-b border-slate-100 space-y-3.5">
+          <div className="flex items-center gap-2.5">
+            <div className="w-9 h-9 rounded-xl bg-slate-100 text-slate-700 flex items-center justify-center shrink-0">
+              <Bell className="w-4 h-4 text-emerald-600" />
+            </div>
+            <div>
+              <h2 className="text-sm font-extrabold text-slate-900">
+                Notifications
+              </h2>
+              <p className="text-xs text-slate-500">
+                Control order tracking and meal prep reminders.
+              </p>
+            </div>
+          </div>
+
+          {[
+            {
+              key: 'orderAlerts',
+              title: 'Live Order & Delivery Alerts',
+              desc: 'Notify when meals move from Preparing to Out for Delivery.',
+            },
+            {
+              key: 'macroReminders',
+              title: 'Daily Meal Prep & Protein Reminders',
+              desc: 'Evening reminder to schedule next-day high-protein meals.',
+            },
+          ].map((item) => (
+            <div
+              key={item.key}
+              className="flex items-center justify-between gap-4"
+            >
+              <div>
+                <p className="text-xs font-bold text-slate-700">{item.title}</p>
+                <p className="text-[11px] text-slate-400">{item.desc}</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setAppSettings({
+                    ...appSettings,
+                    [item.key]: !appSettings[item.key],
+                  });
+                  triggerSavedToast();
+                }}
+                className={`w-11 h-6 rounded-full p-1 transition cursor-pointer flex items-center shrink-0 ${
+                  appSettings[item.key]
+                    ? 'bg-emerald-600 justify-end'
+                    : 'bg-slate-300 justify-start'
+                }`}
+              >
+                <span className="w-4 h-4 rounded-full bg-white shadow-xs block" />
+              </button>
+            </div>
+          ))}
+        </div>
+
+        {/* 5. Security / Change Password */}
+        <div className="pt-6">
+          <h2 className="text-sm font-extrabold text-slate-900 mb-1">
+            Security & Password
+          </h2>
+          <p className="text-xs text-slate-500 mb-4">
+            Signed in as{' '}
+            <span className="font-semibold text-slate-700">{user.email}</span>
+          </p>
+
+          {error && (
+            <div className="mb-4 p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-700 font-medium">
+              {error}
+            </div>
+          )}
+
+          {success && (
+            <div className="mb-4 p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-800 font-bold flex items-center gap-2">
+              <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+              {success}
+            </div>
+          )}
+
+          <form onSubmit={handlePasswordChange} className="space-y-4">
+            <div>
+              <label className="block text-xs font-bold text-slate-700 mb-1">
+                Current Password
+              </label>
+              <input
+                type="password"
+                value={currentPassword}
+                onChange={(e) => setCurrentPassword(e.target.value)}
+                placeholder="Enter current password"
+                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:border-emerald-500"
+              />
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">
+                  New Password
+                </label>
+                <input
+                  type="password"
+                  value={newPassword}
+                  onChange={(e) => setNewPassword(e.target.value)}
+                  placeholder="At least 6 characters"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:border-emerald-500"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">
+                  Confirm New Password
+                </label>
+                <input
+                  type="password"
+                  value={confirmNewPassword}
+                  onChange={(e) => setConfirmNewPassword(e.target.value)}
+                  placeholder="Re-enter new password"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:border-emerald-500"
+                />
+              </div>
+            </div>
+
+            <button
+              type="submit"
+              className="w-full py-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-sm transition cursor-pointer"
+            >
+              Update Password
+            </button>
+          </form>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 // Protected Route (/orders) with Live Status Simulation & One-Click Reorder
 function OrdersPage() {
   const { user, orders, advanceOrderStatus, reorderItems } = useStore();
@@ -1673,7 +2090,9 @@ function OrdersPage() {
     <div className="max-w-4xl mx-auto px-4 sm:px-6 py-8">
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-extrabold text-slate-900">My Orders</h1>
+          <h1 className="text-2xl font-extrabold text-slate-900">
+            Order History
+          </h1>
           <p className="text-xs text-slate-500 mt-1">
             Signed in as {user.name} ({user.email})
           </p>
@@ -1731,16 +2150,16 @@ function OrdersPage() {
                 </div>
               </div>
 
-              {/* Delivery Destination Summary */}
-              {order.fulfillmentType === 'Local Delivery' && order.deliveryAddress && (
-                <div className="mt-3 bg-slate-50 px-3 py-2 rounded-xl text-xs text-slate-600 flex items-center gap-2">
-                  <MapPin className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-                  <span>
-                    <strong>Deliver to:</strong> {order.deliveryAddress}
-                    {order.contactPhone ? ` (${order.contactPhone})` : ''}
-                  </span>
-                </div>
-              )}
+              {order.fulfillmentType === 'Local Delivery' &&
+                order.deliveryAddress && (
+                  <div className="mt-3 bg-slate-50 px-3 py-2 rounded-xl text-xs text-slate-600 flex items-center gap-2">
+                    <MapPin className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                    <span>
+                      <strong>Deliver to:</strong> {order.deliveryAddress}
+                      {order.contactPhone ? ` (${order.contactPhone})` : ''}
+                    </span>
+                  </div>
+                )}
 
               <div className="py-3 space-y-1.5">
                 {order.items.map((item) => (
@@ -1766,7 +2185,8 @@ function OrdersPage() {
 
               <div className="pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3 text-xs">
                 <span className="font-bold text-emerald-700">
-                  Total Macros: {order.totalProtein}g Protein • {order.totalCalories} kcal
+                  Total Macros: {order.totalProtein}g Protein •{' '}
+                  {order.totalCalories} kcal
                 </span>
 
                 <div className="flex items-center gap-2.5">
@@ -1803,11 +2223,15 @@ function OrdersPage() {
   );
 }
 
-// Sign In / Sign Up Page with "First Name Last Name" & Confirm Password
+// Sign In / Sign Up Page with "First Name Last Name", Confirm Password & Dummy Forgot Password
 function LoginPage() {
   const { login, user } = useStore();
   const navigate = useNavigate();
   const [isSignUp, setIsSignUp] = useState(true);
+  const [showForgotModal, setShowForgotModal] = useState(false);
+  const [resetEmail, setResetEmail] = useState('');
+  const [resetSent, setResetSent] = useState(false);
+
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -1835,6 +2259,7 @@ function LoginPage() {
     login({
       name: name.trim() || email.split('@')[0],
       email: email.trim(),
+      password: password.trim(),
       address: '',
       phone: '',
     });
@@ -1842,10 +2267,17 @@ function LoginPage() {
     navigate('/');
   };
 
+  const handleDummyReset = (e) => {
+    e.preventDefault();
+    if (!resetEmail.trim()) return;
+    setResetSent(true);
+  };
+
   const handleQuickDemoLogin = () => {
     login({
       name: 'Alex Reyes',
       email: 'alex.reyes@profuel.ph',
+      password: 'password123',
       phone: '0917 884 2210',
       address: 'Unit 4B Oakridge Residences, Dasmariñas, Cavite',
     });
@@ -1867,12 +2299,12 @@ function LoginPage() {
           </p>
         </div>
 
-        {/* Toggle Sign Up / Sign In */}
         <div className="grid grid-cols-2 gap-1.5 bg-slate-100 p-1 rounded-xl mb-5 text-xs font-bold">
           <button
             type="button"
             onClick={() => {
               setIsSignUp(true);
+              setShowForgotModal(false);
               setError('');
             }}
             className={`py-2 rounded-lg transition cursor-pointer ${
@@ -1887,6 +2319,7 @@ function LoginPage() {
             type="button"
             onClick={() => {
               setIsSignUp(false);
+              setShowForgotModal(false);
               setError('');
             }}
             className={`py-2 rounded-lg transition cursor-pointer ${
@@ -1899,81 +2332,148 @@ function LoginPage() {
           </button>
         </div>
 
-        {error && (
-          <div className="mb-4 p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-700 font-medium">
-            {error}
+        {showForgotModal ? (
+          <div className="bg-slate-50 border border-slate-200 rounded-2xl p-4 space-y-3">
+            <div className="flex items-center justify-between">
+              <h2 className="text-sm font-extrabold text-slate-900">
+                Reset Password (Demo)
+              </h2>
+              <button
+                type="button"
+                onClick={() => {
+                  setShowForgotModal(false);
+                  setResetSent(false);
+                }}
+                className="text-xs font-bold text-slate-500 hover:text-slate-800 cursor-pointer"
+              >
+                Back to Sign In
+              </button>
+            </div>
+            <p className="text-xs text-slate-500">
+              Enter your account email and we will simulate sending a password reset link.
+            </p>
+            {resetSent ? (
+              <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-800 space-y-2">
+                <p className="font-bold">
+                  Demo reset link sent to {resetEmail}!
+                </p>
+                <p>
+                  Since this is a frontend demo without an email server, you can sign in right away using any password or the Quick Demo Account below.
+                </p>
+              </div>
+            ) : (
+              <form onSubmit={handleDummyReset} className="space-y-3">
+                <input
+                  type="email"
+                  required
+                  value={resetEmail}
+                  onChange={(e) => setResetEmail(e.target.value)}
+                  placeholder="you@example.com"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white text-sm focus:outline-none focus:border-emerald-500"
+                />
+                <button
+                  type="submit"
+                  className="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs transition cursor-pointer"
+                >
+                  Send Demo Reset Link
+                </button>
+              </form>
+            )}
           </div>
+        ) : (
+          <>
+            {error && (
+              <div className="mb-4 p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-700 font-medium">
+                {error}
+              </div>
+            )}
+
+            <form onSubmit={handleSubmit} className="space-y-4">
+              {isSignUp && (
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">
+                    Full Name
+                  </label>
+                  <input
+                    type="text"
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    placeholder="First Name Last Name"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:border-emerald-500"
+                  />
+                </div>
+              )}
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">
+                  Email Address
+                </label>
+                <input
+                  type="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="you@example.com"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:border-emerald-500"
+                />
+              </div>
+
+              <div>
+                <div className="flex items-center justify-between mb-1">
+                  <label className="block text-xs font-bold text-slate-700">
+                    Password
+                  </label>
+                  {!isSignUp && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowForgotModal(true);
+                        setResetEmail(email);
+                        setError('');
+                      }}
+                      className="text-[11px] font-bold text-emerald-600 hover:underline cursor-pointer"
+                    >
+                      Forgot password?
+                    </button>
+                  )}
+                </div>
+                <input
+                  type="password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="••••••••"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:border-emerald-500"
+                />
+              </div>
+
+              {isSignUp && (
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">
+                    Confirm Password
+                  </label>
+                  <input
+                    type="password"
+                    value={confirmPassword}
+                    onChange={(e) => setConfirmPassword(e.target.value)}
+                    placeholder="••••••••"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:border-emerald-500"
+                  />
+                </div>
+              )}
+
+              <button
+                type="submit"
+                disabled={submitting}
+                className="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm transition cursor-pointer"
+              >
+                {submitting
+                  ? 'Please wait...'
+                  : isSignUp
+                  ? 'Create Account'
+                  : 'Sign In'}
+              </button>
+            </form>
+          </>
         )}
-
-        <form onSubmit={handleSubmit} className="space-y-4">
-          {isSignUp && (
-            <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1">
-                Full Name
-              </label>
-              <input
-                type="text"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                placeholder="First Name Last Name"
-                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:border-emerald-500"
-              />
-            </div>
-          )}
-
-          <div>
-            <label className="block text-xs font-bold text-slate-700 mb-1">
-              Email Address
-            </label>
-            <input
-              type="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="you@example.com"
-              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:border-emerald-500"
-            />
-          </div>
-
-          <div>
-            <label className="block text-xs font-bold text-slate-700 mb-1">
-              Password
-            </label>
-            <input
-              type="password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder="••••••••"
-              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:border-emerald-500"
-            />
-          </div>
-
-          {isSignUp && (
-            <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1">
-                Confirm Password
-              </label>
-              <input
-                type="password"
-                value={confirmPassword}
-                onChange={(e) => setConfirmPassword(e.target.value)}
-                placeholder="••••••••"
-                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:border-emerald-500"
-              />
-            </div>
-          )}
-
-          <button
-            type="submit"
-            disabled={submitting}
-            className="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm transition cursor-pointer"
-          >
-            {submitting
-              ? 'Please wait...'
-              : isSignUp
-              ? 'Create Account'
-              : 'Sign In'}
-          </button>
-        </form>
 
         <div className="my-5 flex items-center gap-3">
           <div className="h-px bg-slate-200 flex-1" />
@@ -1996,36 +2496,51 @@ function LoginPage() {
 }
 
 // ==========================================
-// 5. MAIN APP SHELL
+// 5. MAIN APP SHELL (With Night Mode Support)
 // ==========================================
+function AppShell() {
+  const { darkMode } = useStore();
+
+  return (
+    <div
+      className={`min-h-screen flex flex-col font-sans transition-colors duration-200 ${
+        darkMode
+          ? 'bg-slate-950 text-slate-100 [&_.bg-white]:bg-slate-900 [&_.bg-slate-50]:bg-slate-800/80 [&_.bg-slate-100]:bg-slate-800 [&_.text-slate-900]:text-white [&_.text-slate-800]:text-slate-100 [&_.text-slate-700]:text-slate-200 [&_.text-slate-600]:text-slate-300 [&_.border-slate-200]:border-slate-800 [&_.border-slate-100]:border-slate-800'
+          : 'bg-slate-50 text-slate-900'
+      }`}
+    >
+      <Header />
+      <CartDrawer />
+      <MealDetailModal />
+
+      <main className="flex-1">
+        <Routes>
+          <Route path="/" element={<MenuPage />} />
+          <Route path="/meal/:id" element={<MealDetailPage />} />
+          <Route path="/about" element={<AboutPage />} />
+          <Route path="/orders" element={<OrdersPage />} />
+          <Route path="/profile" element={<ProfilePage />} />
+          <Route path="/settings" element={<SettingsPage />} />
+          <Route path="/login" element={<LoginPage />} />
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
+      </main>
+
+      <footer className="bg-white border-t border-slate-200 mt-12">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 py-6 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500">
+          <span>© 2026 ProFuel. Fresh High-Protein Meals Prepared Daily.</span>
+          <span>Macro-Counted Nutrition • Store Pickup & Local Delivery</span>
+        </div>
+      </footer>
+    </div>
+  );
+}
+
 export default function App() {
   return (
     <StoreProvider>
       <HashRouter>
-        <div className="min-h-screen bg-slate-50 text-slate-900 flex flex-col font-sans">
-          <Header />
-          <CartDrawer />
-          <MealDetailModal />
-
-          <main className="flex-1">
-            <Routes>
-              <Route path="/" element={<MenuPage />} />
-              <Route path="/meal/:id" element={<MealDetailPage />} />
-              <Route path="/about" element={<AboutPage />} />
-              <Route path="/orders" element={<OrdersPage />} />
-              <Route path="/profile" element={<ProfilePage />} />
-              <Route path="/login" element={<LoginPage />} />
-              <Route path="*" element={<Navigate to="/" replace />} />
-            </Routes>
-          </main>
-
-          <footer className="bg-white border-t border-slate-200 mt-12">
-            <div className="max-w-6xl mx-auto px-4 sm:px-6 py-6 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500">
-              <span>© 2026 ProFuel. Fresh High-Protein Meals Prepared Daily.</span>
-              <span>Macro-Counted Nutrition • Store Pickup & Local Delivery</span>
-            </div>
-          </footer>
-        </div>
+        <AppShell />
       </HashRouter>
     </StoreProvider>
   );
