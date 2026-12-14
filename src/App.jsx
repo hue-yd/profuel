@@ -27,6 +27,14 @@ import {
   X,
   Package,
   MapPin,
+  Tag,
+  Target,
+  Eye,
+  RotateCcw,
+  FastForward,
+  AlertCircle,
+  Phone,
+  Edit3,
 } from 'lucide-react';
 
 // ==========================================
@@ -48,6 +56,17 @@ const INITIAL_MEALS = [
       'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?auto=format&fit=crop&w=800&q=80',
     description:
       'Herb-marinated chargrilled chicken breast served over tricolor quinoa, steamed broccoli florets, roasted sweet potato cubes, and fresh avocado.',
+    ingredients: [
+      'Chicken Breast (180g)',
+      'Tricolor Quinoa',
+      'Steamed Broccoli',
+      'Roasted Sweet Potato',
+      'Fresh Avocado',
+      'Extra Virgin Olive Oil & Herbs',
+    ],
+    allergens: ['None (Gluten-Free, Dairy-Free)'],
+    heatingInstructions:
+      'Remove avocado cup before heating. Microwave container with lid vented for 90–120 seconds on High.',
   },
   {
     id: '2',
@@ -64,6 +83,17 @@ const INITIAL_MEALS = [
       'https://images.unsplash.com/photo-1512621776951-a57141f2eefd?auto=format&fit=crop&w=800&q=80',
     description:
       'Oven-baked sesame teriyaki tofu glazed in low-sugar soy reduction with shelled edamame, shredded purple cabbage, carrots, and steamed brown rice.',
+    ingredients: [
+      'Firm Non-GMO Tofu (200g)',
+      'Steamed Brown Rice',
+      'Shelled Edamame',
+      'Purple Cabbage & Carrots',
+      'Low-Sugar Tamari Glaze',
+      'Toasted Sesame Seeds',
+    ],
+    allergens: ['Soy', 'Sesame'],
+    heatingInstructions:
+      'Vent lid slightly and microwave for 90 seconds, or stir-fry in a non-stick pan for 2 minutes.',
   },
   {
     id: '3',
@@ -80,6 +110,16 @@ const INITIAL_MEALS = [
       'https://images.unsplash.com/photo-1467003909585-2f8a72700288?auto=format&fit=crop&w=800&q=80',
     description:
       'Pan-seared Norwegian salmon fillet seasoned with lemon garlic herbs, paired with charred asparagus spears and fluffy jasmine rice.',
+    ingredients: [
+      'Norwegian Salmon Fillet (170g)',
+      'Steamed Jasmine Rice',
+      'Charred Asparagus Spears',
+      'Roasted Garlic & Lemon Zest',
+      'Cold-Pressed Olive Oil',
+    ],
+    allergens: ['Fish (Salmon)'],
+    heatingInstructions:
+      'Microwave on Medium-High (70% power) for 75–90 seconds so the salmon stays tender and moist.',
   },
   {
     id: '4',
@@ -96,6 +136,16 @@ const INITIAL_MEALS = [
       'https://images.unsplash.com/photo-1528207776546-365bb710ee93?auto=format&fit=crop&w=800&q=80',
     description:
       'Fluffy oat and vanilla whey protein pancake stack topped with fresh blueberries, sliced strawberries, and sugar-free maple drizzle.',
+    ingredients: [
+      'Rolled Oat Flour',
+      'Vanilla Whey Protein Isolate',
+      'Pasteurized Egg Whites',
+      'Fresh Blueberries & Strawberries',
+      'Zero-Sugar Maple Syrup',
+    ],
+    allergens: ['Milk (Whey)', 'Eggs', 'Oats'],
+    heatingInstructions:
+      'Remove berry & syrup cup. Microwave pancakes for 45–60 seconds, then top with berries and syrup.',
   },
   {
     id: '5',
@@ -112,6 +162,16 @@ const INITIAL_MEALS = [
       'https://images.unsplash.com/photo-1553163147-622ab57be1c7?auto=format&fit=crop&w=800&q=80',
     description:
       'Lean grass-fed sirloin strips marinated in smoky gochujang-soy glaze, topped with a jammy soft-boiled egg, kimchi, and toasted sesame seeds.',
+    ingredients: [
+      'Lean Beef Sirloin Strips (190g)',
+      'Steamed White & Brown Rice Blend',
+      'Soft-Boiled Omega Egg',
+      'Fermented Napa Kimchi',
+      'Gochujang & Garlic Marinade',
+    ],
+    allergens: ['Eggs', 'Soy', 'Sesame'],
+    heatingInstructions:
+      'Remove kimchi cup before heating. Microwave beef and rice for 90 seconds, then add cold kimchi on top.',
   },
   {
     id: '6',
@@ -128,6 +188,16 @@ const INITIAL_MEALS = [
       'https://images.unsplash.com/photo-1577805947697-89e18249d767?auto=format&fit=crop&w=800&q=80',
     description:
       'Double-rich chocolate whey isolate blended with natural roasted peanut butter, frozen banana, unsweetened almond milk, and ice.',
+    ingredients: [
+      'Chocolate Whey Isolate (1.5 Scoops)',
+      'Natural Unsweetened Peanut Butter',
+      'Ripe Cavendish Banana',
+      'Unsweetened Almond Milk',
+      'Raw Cacao Powder',
+    ],
+    allergens: ['Milk (Whey)', 'Peanuts', 'Tree Nuts (Almond)'],
+    heatingInstructions:
+      'Served chilled! Shake bottle well for 10 seconds before drinking. Best consumed within 24 hours.',
   },
 ];
 
@@ -142,6 +212,7 @@ function StoreProvider({ children }) {
   const [meals, setMeals] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isCartOpen, setIsCartOpen] = useState(false);
+  const [selectedModalMeal, setSelectedModalMeal] = useState(null);
 
   const [cart, setCart] = useState(() => {
     try {
@@ -167,6 +238,16 @@ function StoreProvider({ children }) {
       return saved ? JSON.parse(saved) : null;
     } catch {
       return null;
+    }
+  });
+
+  // Daily Macro Targets (Persisted in localStorage)
+  const [macroGoals, setMacroGoals] = useState(() => {
+    try {
+      const saved = localStorage.getItem('profuel_macro_goals');
+      return saved ? JSON.parse(saved) : { protein: 150, calories: 2000 };
+    } catch {
+      return { protein: 150, calories: 2000 };
     }
   });
 
@@ -211,6 +292,11 @@ function StoreProvider({ children }) {
     }
   }, [user]);
 
+  // Persist Macro Goals
+  useEffect(() => {
+    localStorage.setItem('profuel_macro_goals', JSON.stringify(macroGoals));
+  }, [macroGoals]);
+
   // Cart Actions
   const addToCart = (meal) => {
     setCart((prev) => {
@@ -238,8 +324,49 @@ function StoreProvider({ children }) {
     setCart((prev) => prev.filter((item) => item.id !== id));
   };
 
-  const placeOrder = (fulfillmentType) => {
+  // Reorder all items from a past order
+  const reorderItems = (orderItems) => {
+    setCart((prev) => {
+      let updated = [...prev];
+      orderItems.forEach((orderItem) => {
+        const existingIndex = updated.findIndex((i) => i.id === orderItem.id);
+        if (existingIndex > -1) {
+          updated[existingIndex] = {
+            ...updated[existingIndex],
+            qty: updated[existingIndex].qty + orderItem.qty,
+          };
+        } else {
+          updated.push({ ...orderItem });
+        }
+      });
+      return updated;
+    });
+    setIsCartOpen(true);
+  };
+
+  // Advance order status: Preparing -> Out for Delivery -> Delivered
+  const advanceOrderStatus = (orderId) => {
+    const flow = ['Preparing', 'Out for Delivery', 'Delivered'];
+    setOrders((prev) =>
+      prev.map((order) => {
+        if (order.id !== orderId) return order;
+        const idx = flow.indexOf(order.status);
+        const nextStatus = idx >= 0 && idx < flow.length - 1 ? flow[idx + 1] : 'Delivered';
+        return { ...order, status: nextStatus };
+      })
+    );
+  };
+
+  const placeOrder = ({
+    fulfillmentType,
+    deliveryAddress = '',
+    contactPhone = '',
+    promoCode = '',
+    discountAmount = 0,
+    finalTotal = 0,
+  }) => {
     if (cart.length === 0) return null;
+    const subtotal = cart.reduce((sum, i) => sum + i.price * i.qty, 0);
     const newOrder = {
       id: `PF-${Math.floor(100000 + Math.random() * 900000)}`,
       date: new Date().toLocaleString([], {
@@ -250,8 +377,13 @@ function StoreProvider({ children }) {
         minute: '2-digit',
       }),
       fulfillmentType,
+      deliveryAddress: fulfillmentType === 'Local Delivery' ? deliveryAddress : 'Main Store Counter',
+      contactPhone,
+      promoCode,
+      discountAmount,
+      subtotal,
       items: [...cart],
-      totalPrice: cart.reduce((sum, i) => sum + i.price * i.qty, 0),
+      totalPrice: finalTotal || subtotal,
       totalProtein: cart.reduce((sum, i) => sum + i.protein * i.qty, 0),
       totalCalories: cart.reduce((sum, i) => sum + i.calories * i.qty, 0),
       status: 'Preparing',
@@ -262,8 +394,10 @@ function StoreProvider({ children }) {
     return newOrder;
   };
 
-  // Auth Actions
+  // Auth & Profile Actions
   const login = (userData) => setUser(userData);
+  const updateUserProfile = (updates) =>
+    setUser((prev) => (prev ? { ...prev, ...updates } : null));
   const logout = () => setUser(null);
 
   // Derived Totals
@@ -283,13 +417,20 @@ function StoreProvider({ children }) {
         cart,
         orders,
         user,
+        macroGoals,
+        setMacroGoals,
         isCartOpen,
         setIsCartOpen,
+        selectedModalMeal,
+        setSelectedModalMeal,
         addToCart,
         updateQty,
         removeFromCart,
+        reorderItems,
+        advanceOrderStatus,
         placeOrder,
         login,
+        updateUserProfile,
         logout,
         cartCount,
         cartSubtotal,
@@ -338,16 +479,27 @@ function Header() {
           <Link to="/orders" className={isActive('/orders')}>
             My Orders
           </Link>
+          {user && (
+            <Link to="/profile" className={isActive('/profile')}>
+              Delivery Profile
+            </Link>
+          )}
         </nav>
 
         {/* Right Actions */}
         <div className="flex items-center gap-3">
           {user ? (
             <div className="flex items-center gap-2 bg-slate-100 px-3 py-1.5 rounded-full text-xs font-medium text-slate-700">
-              <User className="w-3.5 h-3.5 text-emerald-600" />
-              <span className="hidden sm:inline max-w-[110px] truncate">
-                {user.name}
-              </span>
+              <Link
+                to="/profile"
+                className="flex items-center gap-1.5 hover:text-emerald-600 transition"
+                title="Edit Delivery Profile"
+              >
+                <User className="w-3.5 h-3.5 text-emerald-600" />
+                <span className="hidden sm:inline max-w-[110px] truncate">
+                  {user.name}
+                </span>
+              </Link>
               <button
                 onClick={logout}
                 title="Sign Out"
@@ -387,30 +539,38 @@ function Header() {
           Menu
         </Link>
         <Link to="/about" className={isActive('/about')}>
-          Nutrition Info
+          Nutrition
         </Link>
         <Link to="/orders" className={isActive('/orders')}>
           My Orders
         </Link>
+        {user && (
+          <Link to="/profile" className={isActive('/profile')}>
+            Profile
+          </Link>
+        )}
       </div>
     </header>
   );
 }
 
 function MealCard({ meal }) {
-  const { addToCart } = useStore();
+  const { addToCart, setSelectedModalMeal } = useStore();
   const [added, setAdded] = useState(false);
 
   const handleAdd = (e) => {
-    e.preventDefault();
+    e.stopPropagation();
     addToCart(meal);
     setAdded(true);
     setTimeout(() => setAdded(false), 900);
   };
 
   return (
-    <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm hover:shadow-md transition flex flex-col">
-      <Link to={`/meal/${meal.id}`} className="block relative h-48 bg-slate-100 overflow-hidden group">
+    <div
+      onClick={() => setSelectedModalMeal(meal)}
+      className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm hover:shadow-md transition flex flex-col cursor-pointer group"
+    >
+      <div className="relative h-48 bg-slate-100 overflow-hidden">
         <img
           src={meal.image}
           alt={meal.name}
@@ -425,10 +585,13 @@ function MealCard({ meal }) {
             {meal.badge}
           </span>
         )}
+        <span className="absolute top-3 right-3 bg-white/90 backdrop-blur text-slate-800 text-[11px] font-bold px-2.5 py-1 rounded-full flex items-center gap-1 shadow-xs opacity-95 group-hover:bg-emerald-600 group-hover:text-white transition">
+          <Eye className="w-3 h-3" /> Details
+        </span>
         <span className="absolute bottom-3 right-3 bg-emerald-600 text-white text-xs font-bold px-2.5 py-1 rounded-lg shadow">
           {meal.protein}g Protein
         </span>
-      </Link>
+      </div>
 
       <div className="p-4 flex-1 flex flex-col">
         <div className="flex items-center justify-between text-xs text-slate-500 mb-1">
@@ -439,12 +602,9 @@ function MealCard({ meal }) {
           </span>
         </div>
 
-        <Link
-          to={`/meal/${meal.id}`}
-          className="text-base font-bold text-slate-900 hover:text-emerald-600 transition line-clamp-1"
-        >
+        <h3 className="text-base font-bold text-slate-900 group-hover:text-emerald-600 transition line-clamp-1">
           {meal.name}
-        </Link>
+        </h3>
 
         <p className="text-xs text-slate-500 mt-1.5 line-clamp-2 flex-1">
           {meal.description}
@@ -478,6 +638,178 @@ function MealCard({ meal }) {
   );
 }
 
+// ==========================================
+// MEAL DETAIL MODAL (Ingredients, Allergens & Heating)
+// ==========================================
+function MealDetailModal() {
+  const { selectedModalMeal, setSelectedModalMeal, addToCart, setIsCartOpen } =
+    useStore();
+
+  if (!selectedModalMeal) return null;
+
+  const meal = selectedModalMeal;
+
+  const handleModalAdd = () => {
+    addToCart(meal);
+    setSelectedModalMeal(null);
+    setIsCartOpen(true);
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+      {/* Backdrop */}
+      <div
+        onClick={() => setSelectedModalMeal(null)}
+        className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs"
+      />
+
+      {/* Modal Box */}
+      <div className="relative z-10 bg-white w-full max-w-2xl rounded-3xl border border-slate-200 shadow-2xl overflow-hidden max-h-[90vh] flex flex-col">
+        <button
+          onClick={() => setSelectedModalMeal(null)}
+          className="absolute top-4 right-4 z-20 p-2 rounded-full bg-white/90 hover:bg-white text-slate-700 shadow-md cursor-pointer"
+        >
+          <X className="w-5 h-5" />
+        </button>
+
+        <div className="overflow-y-auto">
+          <div className="h-56 sm:h-64 bg-slate-100 relative">
+            <img
+              src={meal.image}
+              alt={meal.name}
+              className="w-full h-full object-cover"
+            />
+            {meal.badge && (
+              <span className="absolute bottom-4 left-4 bg-slate-900/85 text-white text-xs font-bold px-3 py-1 rounded-full">
+                {meal.badge}
+              </span>
+            )}
+          </div>
+
+          <div className="p-6 space-y-5">
+            <div>
+              <div className="flex items-center gap-2 text-xs font-bold text-emerald-700 mb-1">
+                <span>{meal.category}</span>
+                <span>•</span>
+                <span className="flex items-center gap-1 text-slate-500">
+                  <Clock className="w-3.5 h-3.5" /> Prep: {meal.prepTime}
+                </span>
+              </div>
+              <h2 className="text-2xl font-extrabold text-slate-900">
+                {meal.name}
+              </h2>
+              <p className="text-sm text-slate-600 mt-2 leading-relaxed">
+                {meal.description}
+              </p>
+            </div>
+
+            {/* 4-Macro Breakdown */}
+            <div className="grid grid-cols-4 gap-2.5">
+              <div className="bg-emerald-50 border border-emerald-200 p-3 rounded-2xl text-center">
+                <p className="text-lg font-extrabold text-emerald-800">
+                  {meal.protein}g
+                </p>
+                <p className="text-[11px] font-semibold text-emerald-700">
+                  Protein
+                </p>
+              </div>
+              <div className="bg-slate-50 border border-slate-200 p-3 rounded-2xl text-center">
+                <p className="text-lg font-extrabold text-slate-800">
+                  {meal.calories}
+                </p>
+                <p className="text-[11px] font-semibold text-slate-500">
+                  Calories
+                </p>
+              </div>
+              <div className="bg-slate-50 border border-slate-200 p-3 rounded-2xl text-center">
+                <p className="text-lg font-extrabold text-slate-800">
+                  {meal.carbs}g
+                </p>
+                <p className="text-[11px] font-semibold text-slate-500">Carbs</p>
+              </div>
+              <div className="bg-slate-50 border border-slate-200 p-3 rounded-2xl text-center">
+                <p className="text-lg font-extrabold text-slate-800">
+                  {meal.fats}g
+                </p>
+                <p className="text-[11px] font-semibold text-slate-500">Fats</p>
+              </div>
+            </div>
+
+            {/* Ingredients & Allergens */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200">
+                <h4 className="text-xs font-extrabold uppercase tracking-wider text-slate-700 mb-2">
+                  Whole Ingredients
+                </h4>
+                <ul className="space-y-1 text-xs text-slate-600 list-disc list-inside">
+                  {(meal.ingredients || []).map((ing, idx) => (
+                    <li key={idx}>{ing}</li>
+                  ))}
+                </ul>
+              </div>
+
+              <div className="space-y-3">
+                <div className="bg-amber-50/70 p-3.5 rounded-2xl border border-amber-200">
+                  <h4 className="text-xs font-extrabold uppercase tracking-wider text-amber-800 mb-1">
+                    Allergen Information
+                  </h4>
+                  <div className="flex flex-wrap gap-1.5 mt-1">
+                    {(meal.allergens || ['None']).map((allergy, idx) => (
+                      <span
+                        key={idx}
+                        className="text-[11px] font-bold bg-white text-amber-900 border border-amber-200 px-2 py-0.5 rounded-full"
+                      >
+                        {allergy}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="bg-emerald-50/60 p-3.5 rounded-2xl border border-emerald-200">
+                  <h4 className="text-xs font-extrabold uppercase tracking-wider text-emerald-800 mb-1">
+                    Heating & Storage
+                  </h4>
+                  <p className="text-xs text-slate-600 leading-relaxed">
+                    {meal.heatingInstructions}
+                  </p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Footer CTA */}
+        <div className="p-4 sm:px-6 bg-slate-50 border-t border-slate-200 flex items-center justify-between">
+          <div>
+            <p className="text-xs text-slate-500">Price per meal</p>
+            <p className="text-2xl font-extrabold text-slate-900">
+              ₱{meal.price}
+            </p>
+          </div>
+          <div className="flex items-center gap-3">
+            <Link
+              to={`/meal/${meal.id}`}
+              onClick={() => setSelectedModalMeal(null)}
+              className="text-xs font-bold text-slate-600 hover:text-emerald-600 px-3 py-2"
+            >
+              Full Page View
+            </Link>
+            <button
+              onClick={handleModalAdd}
+              className="flex items-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white px-5 py-3 rounded-xl text-sm font-bold transition cursor-pointer shadow-sm"
+            >
+              <Plus className="w-4 h-4" /> Add to Bag
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ==========================================
+// CART DRAWER (Macro Bars + Promo Codes + Delivery Address)
+// ==========================================
 function CartDrawer() {
   const {
     cart,
@@ -488,13 +820,78 @@ function CartDrawer() {
     cartSubtotal,
     cartProtein,
     cartCalories,
+    macroGoals,
     user,
+    updateUserProfile,
     placeOrder,
   } = useStore();
   const navigate = useNavigate();
+
   const [fulfillment, setFulfillment] = useState('Local Delivery');
+  const [deliveryAddress, setDeliveryAddress] = useState('');
+  const [contactPhone, setContactPhone] = useState('');
+  const [addressError, setAddressError] = useState('');
+
+  // Promo Code States
+  const [promoInput, setPromoInput] = useState('');
+  const [appliedPromo, setAppliedPromo] = useState(null);
+  const [promoFeedback, setPromoFeedback] = useState({ type: '', text: '' });
+
+  // Sync saved address when user logs in or opens cart
+  useEffect(() => {
+    if (user) {
+      setDeliveryAddress(user.address || '');
+      setContactPhone(user.phone || '');
+    }
+  }, [user, isCartOpen]);
 
   if (!isCartOpen) return null;
+
+  // Macro Target Percentages
+  const proteinPct = Math.min(
+    100,
+    Math.round((cartProtein / (macroGoals.protein || 150)) * 100)
+  );
+  const caloriePct = Math.min(
+    100,
+    Math.round((cartCalories / (macroGoals.calories || 2000)) * 100)
+  );
+
+  // Promo Discount Calculation
+  const handleApplyPromo = () => {
+    const code = promoInput.trim().toUpperCase();
+    if (!code) {
+      setPromoFeedback({ type: 'error', text: 'Enter a promo code first.' });
+      return;
+    }
+    if (code === 'PROFUEL10') {
+      setAppliedPromo({ code: 'PROFUEL10', type: 'percent', value: 0.1 });
+      setPromoFeedback({
+        type: 'success',
+        text: 'PROFUEL10 applied! 10% off your order.',
+      });
+    } else if (code === 'FIRSTORDER') {
+      setAppliedPromo({ code: 'FIRSTORDER', type: 'flat', value: 50 });
+      setPromoFeedback({
+        type: 'success',
+        text: 'FIRSTORDER applied! ₱50 instant discount.',
+      });
+    } else {
+      setAppliedPromo(null);
+      setPromoFeedback({
+        type: 'error',
+        text: 'Invalid code. Try PROFUEL10 or FIRSTORDER.',
+      });
+    }
+  };
+
+  const discountAmount = appliedPromo
+    ? appliedPromo.type === 'percent'
+      ? Math.round(cartSubtotal * appliedPromo.value)
+      : Math.min(cartSubtotal, appliedPromo.value)
+    : 0;
+
+  const finalTotal = Math.max(0, cartSubtotal - discountAmount);
 
   const handleCheckout = () => {
     if (!user) {
@@ -502,8 +899,34 @@ function CartDrawer() {
       navigate('/login');
       return;
     }
-    const order = placeOrder(fulfillment);
+
+    if (fulfillment === 'Local Delivery' && !deliveryAddress.trim()) {
+      setAddressError('Please enter a delivery address for Local Delivery.');
+      return;
+    }
+    setAddressError('');
+
+    // Save address to user profile for future orders
+    if (fulfillment === 'Local Delivery') {
+      updateUserProfile({
+        address: deliveryAddress.trim(),
+        phone: contactPhone.trim(),
+      });
+    }
+
+    const order = placeOrder({
+      fulfillmentType: fulfillment,
+      deliveryAddress: deliveryAddress.trim(),
+      contactPhone: contactPhone.trim(),
+      promoCode: appliedPromo ? appliedPromo.code : '',
+      discountAmount,
+      finalTotal,
+    });
+
     if (order) {
+      setAppliedPromo(null);
+      setPromoInput('');
+      setPromoFeedback({ type: '', text: '' });
       navigate('/orders');
     }
   };
@@ -518,7 +941,7 @@ function CartDrawer() {
 
       {/* Drawer Panel */}
       <div className="relative z-10 w-full max-w-md bg-white h-full shadow-2xl flex flex-col">
-        <div className="p-5 border-b border-slate-200 flex items-center justify-between">
+        <div className="p-4 sm:p-5 border-b border-slate-200 flex items-center justify-between">
           <div className="flex items-center gap-2">
             <ShoppingBag className="w-5 h-5 text-emerald-600" />
             <h2 className="text-lg font-extrabold text-slate-900">Your Meal Bag</h2>
@@ -531,27 +954,43 @@ function CartDrawer() {
           </button>
         </div>
 
-        {/* Live Macro Summary Bar */}
+        {/* Live Daily Macro Target Progress Bars */}
         {cart.length > 0 && (
-          <div className="bg-emerald-50 border-b border-emerald-100 px-5 py-3 flex items-center justify-around text-xs">
-            <div className="text-center">
-              <p className="text-emerald-700 font-medium">Total Protein</p>
-              <p className="text-base font-extrabold text-emerald-900">
-                {cartProtein}g
-              </p>
+          <div className="bg-emerald-50/90 border-b border-emerald-100 px-5 py-3.5 space-y-2.5">
+            <div>
+              <div className="flex justify-between text-xs font-bold mb-1">
+                <span className="text-emerald-900">
+                  Protein: {cartProtein}g / {macroGoals.protein}g goal
+                </span>
+                <span className="text-emerald-700">{proteinPct}%</span>
+              </div>
+              <div className="w-full h-2 bg-emerald-200/70 rounded-full overflow-hidden">
+                <div
+                  className="h-full bg-emerald-600 rounded-full transition-all duration-300"
+                  style={{ width: `${proteinPct}%` }}
+                />
+              </div>
             </div>
-            <div className="h-6 w-px bg-emerald-200" />
-            <div className="text-center">
-              <p className="text-emerald-700 font-medium">Total Calories</p>
-              <p className="text-base font-extrabold text-emerald-900">
-                {cartCalories} kcal
-              </p>
+
+            <div>
+              <div className="flex justify-between text-xs font-bold mb-1">
+                <span className="text-slate-800">
+                  Calories: {cartCalories} / {macroGoals.calories} kcal goal
+                </span>
+                <span className="text-amber-700">{caloriePct}%</span>
+              </div>
+              <div className="w-full h-2 bg-slate-200 rounded-full overflow-hidden">
+                <div
+                  className="h-full bg-amber-500 rounded-full transition-all duration-300"
+                  style={{ width: `${caloriePct}%` }}
+                />
+              </div>
             </div>
           </div>
         )}
 
         {/* Cart Items */}
-        <div className="flex-1 overflow-y-auto p-5 space-y-4">
+        <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-3.5">
           {cart.length === 0 ? (
             <div className="text-center py-16">
               <ShoppingBag className="w-12 h-12 text-slate-300 mx-auto mb-3" />
@@ -614,13 +1053,17 @@ function CartDrawer() {
 
         {/* Checkout Footer */}
         {cart.length > 0 && (
-          <div className="p-5 border-t border-slate-200 bg-slate-50 space-y-4">
+          <div className="p-4 sm:p-5 border-t border-slate-200 bg-slate-50 space-y-3.5 max-h-[55vh] overflow-y-auto">
+            {/* Fulfillment Toggle */}
             <div className="grid grid-cols-2 gap-2">
               {['Local Delivery', 'Store Pickup'].map((option) => (
                 <button
                   key={option}
                   type="button"
-                  onClick={() => setFulfillment(option)}
+                  onClick={() => {
+                    setFulfillment(option);
+                    setAddressError('');
+                  }}
                   className={`py-2 px-3 rounded-xl text-xs font-bold border transition cursor-pointer ${
                     fulfillment === option
                       ? 'bg-emerald-600 text-white border-emerald-600'
@@ -632,9 +1075,89 @@ function CartDrawer() {
               ))}
             </div>
 
-            <div className="flex items-center justify-between text-base font-extrabold text-slate-900">
-              <span>Total Amount</span>
-              <span>₱{cartSubtotal}</span>
+            {/* Delivery Address Box when Local Delivery is selected */}
+            {fulfillment === 'Local Delivery' && (
+              <div className="bg-white p-3 rounded-xl border border-slate-200 space-y-2">
+                <label className="flex items-center gap-1.5 text-xs font-bold text-slate-700">
+                  <MapPin className="w-3.5 h-3.5 text-emerald-600" />
+                  Delivery Address
+                </label>
+                <input
+                  type="text"
+                  value={deliveryAddress}
+                  onChange={(e) => {
+                    setDeliveryAddress(e.target.value);
+                    if (addressError) setAddressError('');
+                  }}
+                  placeholder="House/Unit No., Street, Barangay, City"
+                  className="w-full px-3 py-2 rounded-lg border border-slate-200 text-xs focus:outline-none focus:border-emerald-500"
+                />
+                <input
+                  type="text"
+                  value={contactPhone}
+                  onChange={(e) => setContactPhone(e.target.value)}
+                  placeholder="Contact Number (e.g. 0917 123 4567)"
+                  className="w-full px-3 py-1.5 rounded-lg border border-slate-200 text-xs focus:outline-none focus:border-emerald-500"
+                />
+                {addressError && (
+                  <p className="text-[11px] text-rose-600 font-semibold flex items-center gap-1">
+                    <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                    {addressError}
+                  </p>
+                )}
+              </div>
+            )}
+
+            {/* Promo Code Input */}
+            <div>
+              <div className="flex gap-2">
+                <div className="relative flex-1">
+                  <Tag className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                  <input
+                    type="text"
+                    value={promoInput}
+                    onChange={(e) => setPromoInput(e.target.value)}
+                    placeholder="Promo code (PROFUEL10)"
+                    className="w-full pl-8 pr-3 py-2 bg-white border border-slate-200 rounded-xl text-xs uppercase focus:outline-none focus:border-emerald-500"
+                  />
+                </div>
+                <button
+                  type="button"
+                  onClick={handleApplyPromo}
+                  className="px-3.5 py-2 bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold rounded-xl transition cursor-pointer"
+                >
+                  Apply
+                </button>
+              </div>
+              {promoFeedback.text && (
+                <p
+                  className={`text-[11px] font-semibold mt-1.5 ${
+                    promoFeedback.type === 'success'
+                      ? 'text-emerald-700'
+                      : 'text-rose-600'
+                  }`}
+                >
+                  {promoFeedback.text}
+                </p>
+              )}
+            </div>
+
+            {/* Price Summary */}
+            <div className="space-y-1 pt-1 border-t border-slate-200 text-xs">
+              <div className="flex justify-between text-slate-500">
+                <span>Subtotal</span>
+                <span>₱{cartSubtotal}</span>
+              </div>
+              {discountAmount > 0 && (
+                <div className="flex justify-between text-emerald-700 font-bold">
+                  <span>Discount ({appliedPromo.code})</span>
+                  <span>-₱{discountAmount}</span>
+                </div>
+              )}
+              <div className="flex items-center justify-between text-base font-extrabold text-slate-900 pt-1">
+                <span>Total Amount</span>
+                <span>₱{finalTotal}</span>
+              </div>
             </div>
 
             <button
@@ -654,11 +1177,19 @@ function CartDrawer() {
 // 4. ROUTED PAGES
 // ==========================================
 function MenuPage() {
-  const { meals, isLoading } = useStore();
+  const { meals, isLoading, macroGoals, setMacroGoals } = useStore();
   const [selectedCategory, setSelectedCategory] = useState('All');
   const [searchQuery, setSearchQuery] = useState('');
 
-  const categories = ['All', 'Poultry', 'Beef', 'Seafood', 'Plant-Based', 'Breakfast', 'Shakes'];
+  const categories = [
+    'All',
+    'Poultry',
+    'Beef',
+    'Seafood',
+    'Plant-Based',
+    'Breakfast',
+    'Shakes',
+  ];
 
   const filteredMeals = meals.filter((meal) => {
     const matchesCat =
@@ -672,7 +1203,7 @@ function MenuPage() {
   return (
     <div className="max-w-6xl mx-auto px-4 sm:px-6 py-8">
       {/* Hero Section */}
-      <div className="bg-slate-900 rounded-3xl p-6 sm:p-10 text-white mb-8 flex flex-col md:flex-row items-center justify-between gap-6">
+      <div className="bg-slate-900 rounded-3xl p-6 sm:p-10 text-white mb-6 flex flex-col md:flex-row items-center justify-between gap-6">
         <div className="max-w-xl">
           <span className="inline-block bg-emerald-500/20 text-emerald-300 text-xs font-bold px-3 py-1 rounded-full mb-3">
             Macro-Balanced Daily Meal Prep
@@ -692,6 +1223,83 @@ function MenuPage() {
           <div className="bg-slate-800/90 border border-slate-700 p-4 rounded-2xl text-center">
             <p className="text-2xl font-extrabold text-emerald-400">100%</p>
             <p className="text-xs text-slate-400 mt-1">Freshly Prepped</p>
+          </div>
+        </div>
+      </div>
+
+      {/* Daily Macro Target Calculator Bar */}
+      <div className="bg-white rounded-2xl border border-slate-200 p-4 mb-6 flex flex-col lg:flex-row lg:items-center justify-between gap-4 shadow-xs">
+        <div className="flex items-center gap-3">
+          <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
+            <Target className="w-5 h-5" />
+          </div>
+          <div>
+            <h2 className="text-sm font-extrabold text-slate-900">
+              Daily Macro Target Calculator
+            </h2>
+            <p className="text-xs text-slate-500">
+              Set your daily protein & calorie goals to track live progress in your Meal Bag.
+            </p>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-3">
+          {/* Quick Goal Presets */}
+          <div className="flex items-center gap-1.5">
+            {[
+              { label: 'Cut', protein: 160, calories: 1800 },
+              { label: 'Maintain', protein: 150, calories: 2100 },
+              { label: 'Bulk', protein: 185, calories: 2600 },
+            ].map((preset) => (
+              <button
+                key={preset.label}
+                type="button"
+                onClick={() =>
+                  setMacroGoals({
+                    protein: preset.protein,
+                    calories: preset.calories,
+                  })
+                }
+                className="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-slate-100 hover:bg-emerald-50 hover:text-emerald-700 text-slate-700 transition cursor-pointer"
+              >
+                {preset.label}
+              </button>
+            ))}
+          </div>
+
+          <div className="flex items-center gap-2 text-xs">
+            <label className="font-bold text-slate-700">Protein (g):</label>
+            <input
+              type="number"
+              min="50"
+              max="400"
+              value={macroGoals.protein}
+              onChange={(e) =>
+                setMacroGoals({
+                  ...macroGoals,
+                  protein: Math.max(1, Number(e.target.value)),
+                })
+              }
+              className="w-20 px-2.5 py-1.5 rounded-lg border border-slate-200 font-bold text-slate-900 focus:outline-none focus:border-emerald-500"
+            />
+          </div>
+
+          <div className="flex items-center gap-2 text-xs">
+            <label className="font-bold text-slate-700">Calories:</label>
+            <input
+              type="number"
+              min="1000"
+              max="5000"
+              step="50"
+              value={macroGoals.calories}
+              onChange={(e) =>
+                setMacroGoals({
+                  ...macroGoals,
+                  calories: Math.max(500, Number(e.target.value)),
+                })
+              }
+              className="w-24 px-2.5 py-1.5 rounded-lg border border-slate-200 font-bold text-slate-900 focus:outline-none focus:border-emerald-500"
+            />
           </div>
         </div>
       </div>
@@ -836,6 +1444,13 @@ function MealDetailPage() {
                 <p className="text-[11px] text-slate-500 font-medium">Fats</p>
               </div>
             </div>
+
+            {meal.ingredients && (
+              <div className="mb-4 text-xs text-slate-600">
+                <span className="font-bold text-slate-800">Ingredients: </span>
+                {meal.ingredients.join(', ')}
+              </div>
+            )}
           </div>
 
           <div className="pt-4 border-t border-slate-100 flex items-center justify-between">
@@ -908,21 +1523,168 @@ function AboutPage() {
   );
 }
 
-// Protected Route (/orders)
-function OrdersPage() {
-  const { user, orders } = useStore();
+// Protected Profile & Saved Delivery Address Page (/profile)
+function ProfilePage() {
+  const { user, updateUserProfile } = useStore();
+  const [name, setName] = useState(user?.name || '');
+  const [phone, setPhone] = useState(user?.phone || '');
+  const [address, setAddress] = useState(user?.address || '');
+  const [notes, setNotes] = useState(user?.notes || '');
+  const [savedBanner, setSavedBanner] = useState(false);
 
   if (!user) {
     return <Navigate to="/login" replace />;
   }
 
+  const handleSave = (e) => {
+    e.preventDefault();
+    updateUserProfile({
+      name: name.trim() || user.name,
+      phone: phone.trim(),
+      address: address.trim(),
+      notes: notes.trim(),
+    });
+    setSavedBanner(true);
+    setTimeout(() => setSavedBanner(false), 2500);
+  };
+
+  return (
+    <div className="max-w-2xl mx-auto px-4 sm:px-6 py-8">
+      <div className="bg-white rounded-3xl border border-slate-200 p-6 sm:p-8 shadow-sm">
+        <div className="flex items-center gap-3 mb-6">
+          <div className="w-11 h-11 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
+            <Edit3 className="w-5 h-5" />
+          </div>
+          <div>
+            <h1 className="text-xl font-extrabold text-slate-900">
+              Delivery Profile & Address
+            </h1>
+            <p className="text-xs text-slate-500">
+              Save your default local delivery address for faster checkout.
+            </p>
+          </div>
+        </div>
+
+        {savedBanner && (
+          <div className="mb-5 p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-800 font-bold flex items-center gap-2">
+            <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+            Profile & delivery address saved to your account!
+          </div>
+        )}
+
+        <form onSubmit={handleSave} className="space-y-4">
+          <div>
+            <label className="block text-xs font-bold text-slate-700 mb-1">
+              Full Name
+            </label>
+            <input
+              type="text"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="First Name Last Name"
+              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:border-emerald-500"
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-bold text-slate-700 mb-1">
+              Email Address
+            </label>
+            <input
+              type="email"
+              value={user.email}
+              disabled
+              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm text-slate-500"
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-bold text-slate-700 mb-1">
+              Mobile Contact Number
+            </label>
+            <div className="relative">
+              <Phone className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                value={phone}
+                onChange={(e) => setPhone(e.target.value)}
+                placeholder="e.g. 0917 123 4567"
+                className="w-full pl-10 pr-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:border-emerald-500"
+              />
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-xs font-bold text-slate-700 mb-1">
+              Default Local Delivery Address
+            </label>
+            <div className="relative">
+              <MapPin className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
+              <textarea
+                rows={2}
+                value={address}
+                onChange={(e) => setAddress(e.target.value)}
+                placeholder="House/Unit No., Street, Subdivision/Barangay, City"
+                className="w-full pl-10 pr-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:border-emerald-500"
+              />
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-xs font-bold text-slate-700 mb-1">
+              Rider Delivery Notes (Optional)
+            </label>
+            <input
+              type="text"
+              value={notes}
+              onChange={(e) => setNotes(e.target.value)}
+              placeholder="e.g. Leave at lobby guardhouse / Blue gate"
+              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:border-emerald-500"
+            />
+          </div>
+
+          <button
+            type="submit"
+            className="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm transition cursor-pointer"
+          >
+            Save Delivery Profile
+          </button>
+        </form>
+      </div>
+    </div>
+  );
+}
+
+// Protected Route (/orders) with Live Status Simulation & One-Click Reorder
+function OrdersPage() {
+  const { user, orders, advanceOrderStatus, reorderItems } = useStore();
+
+  if (!user) {
+    return <Navigate to="/login" replace />;
+  }
+
+  const statusBadgeStyle = (status) => {
+    if (status === 'Delivered') return 'bg-emerald-100 text-emerald-800';
+    if (status === 'Out for Delivery') return 'bg-amber-100 text-amber-800';
+    return 'bg-sky-100 text-sky-800';
+  };
+
   return (
     <div className="max-w-4xl mx-auto px-4 sm:px-6 py-8">
-      <div className="mb-6">
-        <h1 className="text-2xl font-extrabold text-slate-900">My Orders</h1>
-        <p className="text-xs text-slate-500 mt-1">
-          Signed in as {user.name} ({user.email})
-        </p>
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-extrabold text-slate-900">My Orders</h1>
+          <p className="text-xs text-slate-500 mt-1">
+            Signed in as {user.name} ({user.email})
+          </p>
+        </div>
+        <Link
+          to="/profile"
+          className="inline-flex items-center gap-1.5 text-xs font-bold bg-white border border-slate-200 hover:border-emerald-500 text-slate-700 px-3.5 py-2 rounded-xl transition"
+        >
+          <MapPin className="w-3.5 h-3.5 text-emerald-600" />
+          Manage Delivery Address
+        </Link>
       </div>
 
       {orders.length === 0 ? (
@@ -959,11 +1721,26 @@ function OrdersPage() {
                   <span className="text-xs font-semibold bg-slate-100 text-slate-700 px-2.5 py-1 rounded-full">
                     {order.fulfillmentType}
                   </span>
-                  <span className="text-xs font-bold bg-emerald-100 text-emerald-800 px-2.5 py-1 rounded-full">
+                  <span
+                    className={`text-xs font-bold px-2.5 py-1 rounded-full ${statusBadgeStyle(
+                      order.status
+                    )}`}
+                  >
                     {order.status}
                   </span>
                 </div>
               </div>
+
+              {/* Delivery Destination Summary */}
+              {order.fulfillmentType === 'Local Delivery' && order.deliveryAddress && (
+                <div className="mt-3 bg-slate-50 px-3 py-2 rounded-xl text-xs text-slate-600 flex items-center gap-2">
+                  <MapPin className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                  <span>
+                    <strong>Deliver to:</strong> {order.deliveryAddress}
+                    {order.contactPhone ? ` (${order.contactPhone})` : ''}
+                  </span>
+                </div>
+              )}
 
               <div className="py-3 space-y-1.5">
                 {order.items.map((item) => (
@@ -979,15 +1756,44 @@ function OrdersPage() {
                     </span>
                   </div>
                 ))}
+                {order.discountAmount > 0 && (
+                  <div className="flex justify-between text-xs text-emerald-700 font-semibold pt-1">
+                    <span>Promo Applied ({order.promoCode})</span>
+                    <span>-₱{order.discountAmount}</span>
+                  </div>
+                )}
               </div>
 
-              <div className="pt-3 border-t border-slate-100 flex items-center justify-between text-xs">
+              <div className="pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3 text-xs">
                 <span className="font-bold text-emerald-700">
                   Total Macros: {order.totalProtein}g Protein • {order.totalCalories} kcal
                 </span>
-                <span className="text-sm font-extrabold text-slate-900">
-                  Paid: ₱{order.totalPrice}
-                </span>
+
+                <div className="flex items-center gap-2.5">
+                  {order.status !== 'Delivered' && (
+                    <button
+                      type="button"
+                      onClick={() => advanceOrderStatus(order.id)}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 font-bold transition cursor-pointer"
+                    >
+                      <FastForward className="w-3.5 h-3.5" />
+                      Simulate Next Status
+                    </button>
+                  )}
+
+                  <button
+                    type="button"
+                    onClick={() => reorderItems(order.items)}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-emerald-50 hover:text-emerald-700 text-slate-700 font-bold transition cursor-pointer"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5" />
+                    Reorder
+                  </button>
+
+                  <span className="text-sm font-extrabold text-slate-900 ml-1">
+                    Paid: ₱{order.totalPrice}
+                  </span>
+                </div>
               </div>
             </div>
           ))}
@@ -997,12 +1803,15 @@ function OrdersPage() {
   );
 }
 
+// Sign In / Sign Up Page with "First Name Last Name" & Confirm Password
 function LoginPage() {
   const { login, user } = useStore();
   const navigate = useNavigate();
+  const [isSignUp, setIsSignUp] = useState(true);
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
@@ -1016,12 +1825,18 @@ function LoginPage() {
       setError('Please enter both your email and password.');
       return;
     }
+    if (isSignUp && password !== confirmPassword) {
+      setError('Passwords do not match. Please confirm your password.');
+      return;
+    }
     setError('');
     setSubmitting(true);
     await new Promise((r) => setTimeout(r, 400));
     login({
       name: name.trim() || email.split('@')[0],
       email: email.trim(),
+      address: '',
+      phone: '',
     });
     setSubmitting(false);
     navigate('/');
@@ -1031,6 +1846,8 @@ function LoginPage() {
     login({
       name: 'Alex Reyes',
       email: 'alex.reyes@profuel.ph',
+      phone: '0917 884 2210',
+      address: 'Unit 4B Oakridge Residences, Dasmariñas, Cavite',
     });
     navigate('/');
   };
@@ -1043,11 +1860,43 @@ function LoginPage() {
             <Dumbbell className="w-6 h-6" />
           </div>
           <h1 className="text-xl font-extrabold text-slate-900">
-            Sign in to ProFuel
+            {isSignUp ? 'Create your ProFuel Account' : 'Sign in to ProFuel'}
           </h1>
           <p className="text-xs text-slate-500 mt-1">
-            Access checkout and track your high-protein meal orders.
+            Access checkout, save delivery addresses, and track your meal orders.
           </p>
+        </div>
+
+        {/* Toggle Sign Up / Sign In */}
+        <div className="grid grid-cols-2 gap-1.5 bg-slate-100 p-1 rounded-xl mb-5 text-xs font-bold">
+          <button
+            type="button"
+            onClick={() => {
+              setIsSignUp(true);
+              setError('');
+            }}
+            className={`py-2 rounded-lg transition cursor-pointer ${
+              isSignUp
+                ? 'bg-white text-slate-900 shadow-xs'
+                : 'text-slate-500 hover:text-slate-800'
+            }`}
+          >
+            Sign Up
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setIsSignUp(false);
+              setError('');
+            }}
+            className={`py-2 rounded-lg transition cursor-pointer ${
+              !isSignUp
+                ? 'bg-white text-slate-900 shadow-xs'
+                : 'text-slate-500 hover:text-slate-800'
+            }`}
+          >
+            Sign In
+          </button>
         </div>
 
         {error && (
@@ -1057,18 +1906,20 @@ function LoginPage() {
         )}
 
         <form onSubmit={handleSubmit} className="space-y-4">
-          <div>
-            <label className="block text-xs font-bold text-slate-700 mb-1">
-              Full Name
-            </label>
-            <input
-              type="text"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder="e.g. Jamie Garcia"
-              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:border-emerald-500"
-            />
-          </div>
+          {isSignUp && (
+            <div>
+              <label className="block text-xs font-bold text-slate-700 mb-1">
+                Full Name
+              </label>
+              <input
+                type="text"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                placeholder="First Name Last Name"
+                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:border-emerald-500"
+              />
+            </div>
+          )}
 
           <div>
             <label className="block text-xs font-bold text-slate-700 mb-1">
@@ -1096,12 +1947,31 @@ function LoginPage() {
             />
           </div>
 
+          {isSignUp && (
+            <div>
+              <label className="block text-xs font-bold text-slate-700 mb-1">
+                Confirm Password
+              </label>
+              <input
+                type="password"
+                value={confirmPassword}
+                onChange={(e) => setConfirmPassword(e.target.value)}
+                placeholder="••••••••"
+                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:border-emerald-500"
+              />
+            </div>
+          )}
+
           <button
             type="submit"
             disabled={submitting}
             className="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm transition cursor-pointer"
           >
-            {submitting ? 'Signing in...' : 'Sign In'}
+            {submitting
+              ? 'Please wait...'
+              : isSignUp
+              ? 'Create Account'
+              : 'Sign In'}
           </button>
         </form>
 
@@ -1135,6 +2005,7 @@ export default function App() {
         <div className="min-h-screen bg-slate-50 text-slate-900 flex flex-col font-sans">
           <Header />
           <CartDrawer />
+          <MealDetailModal />
 
           <main className="flex-1">
             <Routes>
@@ -1142,6 +2013,7 @@ export default function App() {
               <Route path="/meal/:id" element={<MealDetailPage />} />
               <Route path="/about" element={<AboutPage />} />
               <Route path="/orders" element={<OrdersPage />} />
+              <Route path="/profile" element={<ProfilePage />} />
               <Route path="/login" element={<LoginPage />} />
               <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>
